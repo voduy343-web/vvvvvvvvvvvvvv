@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Công Cụ Đa Năng Xử Lý PDF</title>
+    <!-- Tailwind CSS cho giao diện đẹp -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Thư viện pdf-lib để xử lý PDF -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <!-- Thư viện downloadjs để tải file về -->
+    <script src="https://unpkg.com/downloadjs@1.4.7/download.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .tool-card { transition: all 0.3s ease; }
+        .tool-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .hidden-section { display: none; }
+        #preview-container iframe { width: 100%; height: 600px; border: 1px solid #ddd; border-radius: 8px; }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-6 shadow-lg">
+        <div class="container mx-auto text-center">
+            <h1 class="text-3xl font-bold">📄 Super PDF Tool</h1>
+            <p class="mt-2 opacity-90">Xử lý mọi thứ với PDF ngay trên trình duyệt của bạn</p>
+        </div>
+    </header>
+
+    <div class="container mx-auto p-6 flex flex-col md:flex-row gap-6">
+        
+        <!-- Sidebar Menu -->
+        <aside class="w-full md:w-1/4 bg-white p-4 rounded-lg shadow-md h-fit">
+            <h2 class="text-xl font-semibold mb-4 border-b pb-2">Chức năng</h2>
+            <nav class="space-y-2">
+                <button onclick="showSection('merge')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">🔗 Gộp PDF (Merge)</button>
+                <button onclick="showSection('split')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">✂️ Tách trang (Split)</button>
+                <button onclick="showSection('rotate')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">🔄 Xoay trang (Rotate)</button>
+                <button onclick="showSection('watermark')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">✍️ Thêm chữ/Watermark</button>
+                <button onclick="showSection('create')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">📝 Tạo trang PDF mới</button>
+            </nav>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="w-full md:w-3/4 bg-white p-6 rounded-lg shadow-md min-h-[500px]">
+            
+            <!-- Section: Merge -->
+            <div id="merge-section" class="tool-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Gộp nhiều file PDF thành một</h2>
+                <p class="mb-4 text-gray-600">Chọn nhiều file PDF để gộp chúng lại theo thứ tự.</p>
+                <input type="file" id="merge-input" multiple accept=".pdf" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"/>
+                <button onclick="processMerge()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Thực hiện Gộp</button>
+                <div id="merge-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Section: Split -->
+            <div id="split-section" class="tool-section hidden-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Tách lấy một trang cụ thể</h2>
+                <p class="mb-4 text-gray-600">Chọn file và nhập số trang bạn muốn tách ra thành file mới.</p>
+                <input type="file" id="split-input" accept=".pdf" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"/>
+                <div class="flex gap-4 items-center mb-4">
+                    <label class="font-medium">Số trang cần tách:</label>
+                    <input type="number" id="split-page-num" min="1" value="1" class="border p-2 rounded w-24">
+                </div>
+                <button onclick="processSplit()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Thực hiện Tách</button>
+                <div id="split-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Section: Rotate -->
+            <div id="rotate-section" class="tool-section hidden-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Xoay trang PDF</h2>
+                <p class="mb-4 text-gray-600">Xoay tất cả các trang trong file PDF.</p>
+                <input type="file" id="rotate-input" accept=".pdf" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"/>
+                <div class="flex gap-4 items-center mb-4">
+                    <label class="font-medium">Góc xoay:</label>
+                    <select id="rotate-degree" class="border p-2 rounded">
+                        <option value="90">90 độ (Clockwise)</option>
+                        <option value="180">180 độ</option>
+                        <option value="270">270 độ (Counter-clockwise)</option>
+                    </select>
+                </div>
+                <button onclick="processRotate()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Thực hiện Xoay</button>
+                <div id="rotate-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Section: Watermark -->
+            <div id="watermark-section" class="tool-section hidden-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Thêm chữ / Watermark</h2>
+                <p class="mb-4 text-gray-600">Thêm dòng chữ vào giữa trang PDF (dùng làm watermark hoặc ghi chú).</p>
+                <input type="file" id="watermark-input" accept=".pdf" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 mb-4"/>
+                <div class="flex flex-col gap-3 mb-4 max-w-md">
+                    <input type="text" id="watermark-text" placeholder="Nhập nội dung chữ..." class="border p-2 rounded" value="BẢO MẬT">
+                    <div class="flex gap-2">
+                        <input type="color" id="watermark-color" value="#ff0000" class="h-10 w-10 cursor-pointer">
+                        <input type="number" id="watermark-size" placeholder="Cỡ chữ" value="50" class="border p-2 rounded w-24">
+                    </div>
+                </div>
+                <button onclick="processWatermark()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Thêm Chữ</button>
+                <div id="watermark-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Section: Create PDF -->
+            <div id="create-section" class="tool-section hidden-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Tạo trang PDF mới từ văn bản</h2>
+                <p class="mb-4 text-gray-600">Nhập nội dung văn bản để tạo thành một file PDF mới.</p>
+                <div class="flex flex-col gap-3 mb-4">
+                    <textarea id="create-text" placeholder="Nhập nội dung văn bản của bạn ở đây..." class="border p-3 rounded h-40 w-full" rows="6"></textarea>
+                    <div class="flex flex-wrap gap-4 items-center">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Cỡ chữ:</label>
+                            <input type="number" id="create-font-size" value="12" min="8" max="72" class="border p-2 rounded w-20">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Màu chữ:</label>
+                            <input type="color" id="create-font-color" value="#000000" class="h-10 w-10 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Căn lề:</label>
+                            <select id="create-text-align" class="border p-2 rounded">
+                                <option value="left">Trái</option>
+                                <option value="center">Giữa</option>
+                                <option value="right">Phải</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="processCreate()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Tạo PDF</button>
+                <div id="create-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Preview Area (Common) -->
+            <div id="preview-area" class="mt-8 hidden-section">
+                <h3 class="text-lg font-bold mb-2">Kết quả:</h3>
+                <div id="preview-container"></div>
+                <button onclick="downloadResult()" class="mt-4 bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 transition">⬇️ Tải file kết quả về</button>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const { PDFDocument, rgb, degrees } = PDFLib;
+        let currentProcessedPdfBytes = null;
+
+        // Điều hướng giao diện
+        function showSection(sectionId) {
+            document.querySelectorAll('.tool-section').forEach(el => el.classList.add('hidden-section'));
+            document.getElementById(`${sectionId}-section`).classList.remove('hidden-section');
+            document.getElementById('preview-area').classList.add('hidden-section');
+            document.getElementById('preview-container').innerHTML = '';
+            currentProcessedPdfBytes = null;
+            
+            // Reset status messages
+            document.querySelectorAll('[id$="-status"]').forEach(el => el.innerText = '');
+        }
+
+        // Đọc file thành ArrayBuffer
+        const readFile = (file) => {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        };
+
+        // 1. Chức năng Gộp PDF
+        async function processMerge() {
+            const input = document.getElementById('merge-input');
+            const statusDiv = document.getElementById('merge-status');
+            if (input.files.length < 2) {
+                alert('Vui lòng chọn ít nhất 2 file PDF.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang xử lý...';
+                const mergedPdf = await PDFDocument.create();
+
+                for (let file of input.files) {
+                    const arrayBuffer = await readFile(file);
+                    const pdf = await PDFDocument.load(arrayBuffer);
+                    const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                    copiedPages.forEach((page) => mergedPdf.addPage(page));
+                }
+
+                currentProcessedPdfBytes = await mergedPdf.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = '✅ Gộp thành công!';
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Có lỗi xảy ra: ' + err.message;
+            }
+        }
+
+        // 2. Chức năng Tách trang
+        async function processSplit() {
+            const input = document.getElementById('split-input');
+            const pageNum = parseInt(document.getElementById('split-page-num').value);
+            const statusDiv = document.getElementById('split-status');
+
+            if (input.files.length === 0) {
+                alert('Vui lòng chọn file PDF.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang xử lý...';
+                const arrayBuffer = await readFile(input.files[0]);
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const totalPages = pdf.getPageCount();
+
+                if (pageNum < 1 || pageNum > totalPages) {
+                    throw new Error(`Số trang không hợp lệ. File chỉ có ${totalPages} trang.`);
+                }
+
+                const newPdf = await PDFDocument.create();
+                const [copiedPage] = await newPdf.copyPages(pdf, [pageNum - 1]);
+                newPdf.addPage(copiedPage);
+
+                currentProcessedPdfBytes = await newPdf.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = `✅ Đã tách trang ${pageNum} thành công!`;
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Lỗi: ' + err.message;
+            }
+        }
+
+        // 3. Chức năng Xoay trang
+        async function processRotate() {
+            const input = document.getElementById('rotate-input');
+            const degree = parseInt(document.getElementById('rotate-degree').value);
+            const statusDiv = document.getElementById('rotate-status');
+
+            if (input.files.length === 0) {
+                alert('Vui lòng chọn file PDF.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang xử lý...';
+                const arrayBuffer = await readFile(input.files[0]);
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const pages = pdf.getPages();
+
+                pages.forEach(page => {
+                    const currentRotation = page.getRotation().angle;
+                    page.setRotation(degrees(currentRotation + degree));
+                });
+
+                currentProcessedPdfBytes = await pdf.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = `✅ Xoay ${degree} độ thành công!`;
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Lỗi: ' + err.message;
+            }
+        }
+
+        // 4. Chức năng Watermark
+        async function processWatermark() {
+            const input = document.getElementById('watermark-input');
+            const text = document.getElementById('watermark-text').value;
+            const colorHex = document.getElementById('watermark-color').value;
+            const size = parseInt(document.getElementById('watermark-size').value);
+            const statusDiv = document.getElementById('watermark-status');
+
+            if (input.files.length === 0) {
+                alert('Vui lòng chọn file PDF.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang xử lý...';
+                const arrayBuffer = await readFile(input.files[0]);
+                const pdf = await PDFDocument.load(arrayBuffer);
+                const pages = pdf.getPages();
+
+                // Chuyển đổi màu Hex sang RGB (0-1)
+                const r = parseInt(colorHex.substr(1, 2), 16) / 255;
+                const g = parseInt(colorHex.substr(3, 2), 16) / 255;
+                const b = parseInt(colorHex.substr(5, 2), 16) / 255;
+
+                pages.forEach(page => {
+                    const { width, height } = page.getSize();
+                    page.drawText(text, {
+                        x: width / 2 - (text.length * size) / 4, // Căn giữa tương đối
+                        y: height / 2,
+                        size: size,
+                        color: rgb(r, g, b),
+                        opacity: 0.5,
+                        rotate: degrees(45), // Nghiêng 45 độ cho giống watermark
+                    });
+                });
+
+                currentProcessedPdfBytes = await pdf.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = '✅ Thêm chữ thành công!';
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Lỗi: ' + err.message;
+            }
+        }
+
+        // 5. Chức năng Tạo PDF mới
+        async function processCreate() {
+            const text = document.getElementById('create-text').value;
+            const fontSize = parseInt(document.getElementById('create-font-size').value);
+            const colorHex = document.getElementById('create-font-color').value;
+            const align = document.getElementById('create-text-align').value;
+            const statusDiv = document.getElementById('create-status');
+
+            if (!text.trim()) {
+                alert('Vui lòng nhập nội dung văn bản.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang tạo PDF...';
+                
+                // Tạo PDF mới
+                const pdfDoc = await PDFDocument.create();
+                let page = pdfDoc.addPage([595.28, 841.89]); // Kích thước A4
+                const { width, height } = page.getSize();
+                
+                // Chuyển đổi màu Hex sang RGB (0-1)
+                const r = parseInt(colorHex.substr(1, 2), 16) / 255;
+                const g = parseInt(colorHex.substr(3, 2), 16) / 255;
+                const b = parseInt(colorHex.substr(5, 2), 16) / 255;
+                
+                // Chia văn bản thành các dòng
+                const lines = text.split('\n');
+                const lineHeight = fontSize * 1.2;
+                let y = height - 50; // Bắt đầu từ trên xuống, cách mép 50px
+                
+                // Tính toán vị trí X dựa trên căn lề
+                let getX = (line) => {
+                    const textWidth = page.getWidthOfTextAtSize(line, fontSize);
+                    if (align === 'center') return (width - textWidth) / 2;
+                    if (align === 'right') return width - textWidth - 50;
+                    return 50; // left
+                };
+                
+                lines.forEach(line => {
+                    // Kiểm tra nếu vượt quá chiều cao trang thì tạo trang mới
+                    if (y < 50) {
+                        page = pdfDoc.addPage([595.28, 841.89]);
+                        y = height - 50;
+                    }
+                    
+                    // Xử lý tự động xuống dòng nếu dòng quá dài
+                    const maxWidth = width - 100;
+                    const words = line.split(' ');
+                    let currentLine = '';
+                    
+                    words.forEach(word => {
+                        const testLine = currentLine ? `${currentLine} ${word}` : word;
+                        const testWidth = page.getWidthOfTextAtSize(testLine, fontSize);
+                        
+                        if (testWidth <= maxWidth) {
+                            currentLine = testLine;
+                        } else {
+                            if (currentLine) {
+                                page.drawText(currentLine, {
+                                    x: getX(currentLine),
+                                    y: y,
+                                    size: fontSize,
+                                    color: rgb(r, g, b),
+                                });
+                                y -= lineHeight;
+                            }
+                            currentLine = word;
+                        }
+                    });
+                    
+                    // Vẽ phần còn lại của dòng
+                    if (currentLine) {
+                        if (y < 50) {
+                            page = pdfDoc.addPage([595.28, 841.89]);
+                            y = height - 50;
+                        }
+                        page.drawText(currentLine, {
+                            x: getX(currentLine),
+                            y: y,
+                            size: fontSize,
+                            color: rgb(r, g, b),
+                        });
+                        y -= lineHeight;
+                    }
+                });
+
+                currentProcessedPdfBytes = await pdfDoc.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = '✅ Tạo PDF thành công!';
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Lỗi: ' + err.message;
+            }
+        }
+
+        // Hiển thị Preview và chuẩn bị tải về
+        function showPreview(pdfBytes) {
+            const previewArea = document.getElementById('preview-area');
+            const previewContainer = document.getElementById('preview-container');
+            
+            previewArea.classList.remove('hidden-section');
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            
+            previewContainer.innerHTML = `<iframe src="${url}#toolbar=0"></iframe>`;
+            
+            // Cuộn xuống xem kết quả
+            previewArea.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function downloadResult() {
+            if (!currentProcessedPdfBytes) return;
+            download(currentProcessedPdfBytes, "ket-qua-xu-ly.pdf", "application/pdf");
+        }
+
+        // Khởi tạo mặc định
+        showSection('merge');
+    </script>
+</body>
+</html>
