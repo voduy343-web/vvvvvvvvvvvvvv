@@ -38,6 +38,7 @@
                 <button onclick="showSection('split')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">✂️ Tách trang (Split)</button>
                 <button onclick="showSection('rotate')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">🔄 Xoay trang (Rotate)</button>
                 <button onclick="showSection('watermark')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">✍️ Thêm chữ/Watermark</button>
+                <button onclick="showSection('create')" class="w-full text-left p-3 rounded hover:bg-blue-50 hover:text-blue-600 font-medium">📝 Tạo trang PDF mới</button>
             </nav>
         </aside>
 
@@ -97,6 +98,35 @@
                 </div>
                 <button onclick="processWatermark()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Thêm Chữ</button>
                 <div id="watermark-status" class="mt-4 text-green-600 font-semibold"></div>
+            </div>
+
+            <!-- Section: Create PDF -->
+            <div id="create-section" class="tool-section hidden-section">
+                <h2 class="text-2xl font-bold mb-4 text-blue-600">Tạo trang PDF mới từ văn bản</h2>
+                <p class="mb-4 text-gray-600">Nhập nội dung văn bản để tạo thành một file PDF mới.</p>
+                <div class="flex flex-col gap-3 mb-4">
+                    <textarea id="create-text" placeholder="Nhập nội dung văn bản của bạn ở đây..." class="border p-3 rounded h-40 w-full" rows="6"></textarea>
+                    <div class="flex flex-wrap gap-4 items-center">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Cỡ chữ:</label>
+                            <input type="number" id="create-font-size" value="12" min="8" max="72" class="border p-2 rounded w-20">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Màu chữ:</label>
+                            <input type="color" id="create-font-color" value="#000000" class="h-10 w-10 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Căn lề:</label>
+                            <select id="create-text-align" class="border p-2 rounded">
+                                <option value="left">Trái</option>
+                                <option value="center">Giữa</option>
+                                <option value="right">Phải</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="processCreate()" class="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 transition">Tạo PDF</button>
+                <div id="create-status" class="mt-4 text-green-600 font-semibold"></div>
             </div>
 
             <!-- Preview Area (Common) -->
@@ -268,6 +298,102 @@
                 currentProcessedPdfBytes = await pdf.save();
                 showPreview(currentProcessedPdfBytes);
                 statusDiv.innerText = '✅ Thêm chữ thành công!';
+            } catch (err) {
+                console.error(err);
+                statusDiv.innerText = '❌ Lỗi: ' + err.message;
+            }
+        }
+
+        // 5. Chức năng Tạo PDF mới
+        async function processCreate() {
+            const text = document.getElementById('create-text').value;
+            const fontSize = parseInt(document.getElementById('create-font-size').value);
+            const colorHex = document.getElementById('create-font-color').value;
+            const align = document.getElementById('create-text-align').value;
+            const statusDiv = document.getElementById('create-status');
+
+            if (!text.trim()) {
+                alert('Vui lòng nhập nội dung văn bản.');
+                return;
+            }
+
+            try {
+                statusDiv.innerText = 'Đang tạo PDF...';
+                
+                // Tạo PDF mới
+                const pdfDoc = await PDFDocument.create();
+                let page = pdfDoc.addPage([595.28, 841.89]); // Kích thước A4
+                const { width, height } = page.getSize();
+                
+                // Chuyển đổi màu Hex sang RGB (0-1)
+                const r = parseInt(colorHex.substr(1, 2), 16) / 255;
+                const g = parseInt(colorHex.substr(3, 2), 16) / 255;
+                const b = parseInt(colorHex.substr(5, 2), 16) / 255;
+                
+                // Chia văn bản thành các dòng
+                const lines = text.split('\n');
+                const lineHeight = fontSize * 1.2;
+                let y = height - 50; // Bắt đầu từ trên xuống, cách mép 50px
+                
+                // Tính toán vị trí X dựa trên căn lề
+                let getX = (line) => {
+                    const textWidth = page.getWidthOfTextAtSize(line, fontSize);
+                    if (align === 'center') return (width - textWidth) / 2;
+                    if (align === 'right') return width - textWidth - 50;
+                    return 50; // left
+                };
+                
+                lines.forEach(line => {
+                    // Kiểm tra nếu vượt quá chiều cao trang thì tạo trang mới
+                    if (y < 50) {
+                        page = pdfDoc.addPage([595.28, 841.89]);
+                        y = height - 50;
+                    }
+                    
+                    // Xử lý tự động xuống dòng nếu dòng quá dài
+                    const maxWidth = width - 100;
+                    const words = line.split(' ');
+                    let currentLine = '';
+                    
+                    words.forEach(word => {
+                        const testLine = currentLine ? `${currentLine} ${word}` : word;
+                        const testWidth = page.getWidthOfTextAtSize(testLine, fontSize);
+                        
+                        if (testWidth <= maxWidth) {
+                            currentLine = testLine;
+                        } else {
+                            if (currentLine) {
+                                page.drawText(currentLine, {
+                                    x: getX(currentLine),
+                                    y: y,
+                                    size: fontSize,
+                                    color: rgb(r, g, b),
+                                });
+                                y -= lineHeight;
+                            }
+                            currentLine = word;
+                        }
+                    });
+                    
+                    // Vẽ phần còn lại của dòng
+                    if (currentLine) {
+                        if (y < 50) {
+                            page = pdfDoc.addPage([595.28, 841.89]);
+                            y = height - 50;
+                        }
+                        page.drawText(currentLine, {
+                            x: getX(currentLine),
+                            y: y,
+                            size: fontSize,
+                            color: rgb(r, g, b),
+                        });
+                        y -= lineHeight;
+                    }
+                });
+
+                currentProcessedPdfBytes = await pdfDoc.save();
+                showPreview(currentProcessedPdfBytes);
+                statusDiv.innerText = '✅ Tạo PDF thành công!';
             } catch (err) {
                 console.error(err);
                 statusDiv.innerText = '❌ Lỗi: ' + err.message;
